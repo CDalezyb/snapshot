@@ -216,6 +216,9 @@ pageBroker:
   # all GPUs share. More memory keeps more reads in flight. The default 4 GiB is
   # 32 GiB on an eight-GPU node. Must be a multiple of 134217728 (128 MiB).
   stagingBytesPerGPU: 4294967296
+  # Run each restore participant's CUDA setup concurrently instead of one after
+  # another. Each participant starts its transfer when its own setup finishes.
+  parallelRestoreSetup: false
   # S3 transfer and transaction limits, written as given into PageBroker's S3
   # configuration as its "limits" object. The keys and bounds are PageBroker's:
   # transactionSeconds, stagingBytes, activeTransactions, uploadPartBytes,

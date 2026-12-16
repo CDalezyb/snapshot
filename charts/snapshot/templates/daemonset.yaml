@@ -272,6 +272,10 @@ spec:
             - {{ .Values.pageBroker.maxConcurrentRequests | quote }}
             - --custom-storage-staging-bytes-per-gpu
             - {{ .Values.pageBroker.stagingBytesPerGPU | int64 | quote }}
+            {{- if .Values.pageBroker.parallelRestoreSetup }}
+            - --parallel-restore-setup
+            - "on"
+            {{- end }}
             {{- if eq .Values.storage.type "s3" }}
             # Resolved by the operator, not rendered by this chart: the JSON
             # file's storeId requires the Go identity computation the chart
