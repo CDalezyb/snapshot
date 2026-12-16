@@ -747,6 +747,11 @@ ParseDaemonOptions(std::span<const std::string_view> arguments)
                                     " is not a multiple of " + std::to_string(options.gpu.chunk_bytes));
       }
       options.gpu.buffer_count = bytes / options.gpu.chunk_bytes;
+    } else if (option == "--parallel-restore-setup") {
+      if (input != "on" && input != "off") {
+        throw std::invalid_argument("invalid value for --parallel-restore-setup: " + std::string(input));
+      }
+      options.gpu.parallel_restore_setup = input == "on";
     } else if (option == kStorageConfigOption) {
       options.storage_config = input;
     } else if (option == kModelStreamerConfigOption) {
