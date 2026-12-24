@@ -332,7 +332,7 @@ Artifact::Artifact(int directory_fd, Direction direction, std::vector<uint32_t> 
 Artifact::~Artifact() = default;
 
 struct GpuEngine::GpuEngineState {
-  explicit GpuEngineState(const EngineOptions& options)
+  explicit GpuEngineState(const EngineOptions& options) : parallel_restore_setup(options.parallel_restore_setup)
   {
     Require(!std::getenv("CUDA_CHECKPOINT_JOB_FILE"), "CUDA_CHECKPOINT_JOB_FILE must be unset");
     if (!checkpoint.SupportsCustomStorage()) {
@@ -409,6 +409,7 @@ struct GpuEngine::GpuEngineState {
     }
   }
 
+  bool parallel_restore_setup = false;
   driver::CheckpointAPI checkpoint;
   std::map<CUdevice, std::unique_ptr<Device>> devices;
   std::unique_ptr<transfer::TransferPool> pool;
@@ -588,6 +589,7 @@ public:
   {
     Require(engine.available, "CustomStorage is unavailable");
     Validate(artifact.direction == direction, "GPU operation does not match artifact direction");
+    parallel_setup_ = engine.parallel_restore_setup;
     std::vector<uint32_t> captured_pids;
     for (const auto& participant : artifact.participants) {
       captured_pids.push_back(participant.captured_pid);
@@ -646,11 +648,31 @@ public:
   std::vector<ParticipantResult> Restore()
   {
     try {
-      for (auto* operation : RestoreSetupSequence()) {
-        Begin(*operation);
-        operation->PrepareRestore(artifact_.pairs, artifact_.mapping);
-        // Transfer i runs while preparation i+1 sets up its CUDA mappings.
-        StartTransfer(*operation, &Operation::Restore);
+      if (parallel_setup_) {
+        for (auto* operation : RestoreSetupSequence()) {
+          Begin(*operation);
+        }
+        // Each participant sets up its CUDA mappings and then transfers on its
+        // own thread, so a slow setup does not delay the other participants.
+        for (auto* operation : RestoreSetupSequence()) {
+          cancellation_.ThrowIfCancelled();
+          transfers_.emplace_back([this, operation] {
+            try {
+              operation->PrepareRestore(artifact_.pairs, artifact_.mapping);
+              cancellation_.ThrowIfCancelled();
+              operation->Restore();
+            } catch (...) {
+              RecordFailure(std::current_exception());
+            }
+          });
+        }
+      } else {
+        for (auto* operation : RestoreSetupSequence()) {
+          Begin(*operation);
+          operation->PrepareRestore(artifact_.pairs, artifact_.mapping);
+          // Transfer i runs while preparation i+1 sets up its CUDA mappings.
+          StartTransfer(*operation, &Operation::Restore);
+        }
       }
     } catch (...) {
       RecordFailure(std::current_exception());
@@ -800,6 +822,7 @@ private:
   std::exception_ptr failure_;
   bool fatal_ = false;
   bool started_ = false;
+  bool parallel_setup_ = false;
 };
 
 GpuEngine::GpuEngine(EngineOptions options) : state_(std::make_unique<GpuEngineState>(options))

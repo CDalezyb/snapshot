@@ -79,4 +79,20 @@ TEST(DaemonOptionsTest, FilesystemStoreRootIsOptionalAndAbsolute)
     EXPECT_FALSE(Parse({"--filesystem-store-root", value})) << value;
   EXPECT_FALSE(Parse({"--filesystem-store-root", "/a", "--filesystem-store-root", "/b"}));
 }
+
+TEST(DaemonOptionsTest, ParallelRestoreSetupIsOffUnlessEnabled)
+{
+  auto options = Parse({});
+  ASSERT_TRUE(options);
+  EXPECT_FALSE(options->gpu.parallel_restore_setup);
+  options = Parse({"--parallel-restore-setup", "on"});
+  ASSERT_TRUE(options);
+  EXPECT_TRUE(options->gpu.parallel_restore_setup);
+  options = Parse({"--parallel-restore-setup", "off"});
+  ASSERT_TRUE(options);
+  EXPECT_FALSE(options->gpu.parallel_restore_setup);
+  for (const auto* value : {"", "1", "true", "ON"})
+    EXPECT_FALSE(Parse({"--parallel-restore-setup", value})) << value;
+  EXPECT_FALSE(Parse({"--parallel-restore-setup", "on", "--parallel-restore-setup", "off"}));
+}
 }  // namespace

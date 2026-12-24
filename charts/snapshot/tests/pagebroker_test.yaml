@@ -88,6 +88,34 @@ tests:
             - --storage-config
             - /etc/snapshot/pagebroker-s3-limits.json
 
+  - it: passes the parallel restore setup flag when enabled
+    template: templates/daemonset.yaml
+    set:
+      pageBroker.parallelRestoreSetup: true
+    asserts:
+      - equal:
+          path: spec.template.spec.containers[1].args
+          value:
+            - /pagebroker/control/pagebroker.sock
+            - /pagebroker/staging
+            - /checkpoints
+            - --max-concurrent-requests
+            - "16"
+            - --custom-storage-staging-bytes-per-gpu
+            - "4294967296"
+            - --parallel-restore-setup
+            - "on"
+            - --storage-config
+            - /etc/snapshot/pagebroker-s3-limits.json
+
+  - it: rejects a non-boolean parallel restore setup value
+    set:
+      pageBroker.parallelRestoreSetup: "on"
+    template: templates/daemonset.yaml
+    asserts:
+      - failedTemplate:
+          errorPattern: "parallelRestoreSetup"
+
   - it: passes only the limits file as the storage config on a PVC install when the artifact backend is enabled
     template: templates/daemonset.yaml
     set:

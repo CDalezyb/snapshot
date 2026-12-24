@@ -108,6 +108,7 @@ directly. Restore uses the format recorded in the snapshot.
 |------------------------------------|--------------------------------------------|---------------------------------------------------|
 | `pageBroker.maxConcurrentRequests` | `16`                                       | Concurrent control request limit.                 |
 | `pageBroker.stagingBytesPerGPU`    | `4294967296`                               | Pinned transfer memory per visible GPU (4 GiB).   |
+| `pageBroker.parallelRestoreSetup`  | `false`                                    | Prepare restore participants concurrently.        |
 | `pageBroker.resources`             | 8 CPU / 32Gi request, 32 CPU / 256Gi limit | Resources for the broker and embedded GPU engine. |
 
 PageBroker splits this memory into 128 MiB slots that all GPUs share,
@@ -117,6 +118,15 @@ PageBroker runs one transfer worker for every 16 slots, from 1 to 16 workers:
 16 on an eight-GPU node and 4 on a two-GPU node with the defaults. The value
 must be a multiple of 134217728 (128 MiB). To trade restore speed for host
 memory, change `stagingBytesPerGPU`.
+
+By default PageBroker sets up CUDA for one restore participant (one GPU
+process) at a time; each participant's transfer starts after its setup, while
+the next participant is set up. With `parallelRestoreSetup: true`, every
+participant is set up at the same time and starts its transfer as soon as its
+own setup finishes. This shortens restores where CUDA setup is slow, for
+example when a process holds a large amount of pinned host memory. Because the
+transfers then overlap, raise `stagingBytesPerGPU` as well so that the shared
+pool has enough transfer workers.
 
 `stagingBytesPerGPU` replaces `transferBufferCount`, `transferChunkBytes` and
 `maxPinnedBytes` from v0.3.0. The chart refuses to render while any of them is

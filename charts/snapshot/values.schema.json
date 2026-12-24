@@ -144,6 +144,9 @@
           "multipleOf": 134217728,
           "maximum": 9223372036854775807
         },
+        "parallelRestoreSetup": {
+          "type": "boolean"
+        },
         "s3": {
           "type": "object",
           "properties": {

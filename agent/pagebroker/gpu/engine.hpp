@@ -45,6 +45,10 @@ struct EngineOptions {
   size_t buffer_count = 32;
   // Fixed at 128 MiB in production. Tests use smaller chunks.
   size_t chunk_bytes = 128ULL * 1024 * 1024;
+  // Prepare every restore participant concurrently. Each participant starts
+  // its transfer as soon as its own CUDA setup finishes, instead of waiting
+  // for the previous participant's setup.
+  bool parallel_restore_setup = false;
 };
 struct ParticipantResult {
   uint32_t captured_pid = 0;
